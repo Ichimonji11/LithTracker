@@ -13,17 +13,34 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract LithTrack project ZIP if present
+      - name: Locate or Extract LithTrack Project Files
         run: |
-          if ls *.zip 1> /dev/null 2>&1; then
-            for f in *.zip; do
-              unzip -o "$f"
-            done
+          echo "=== Isi awal repositori ==="
+          ls -la
+
+          # 1. Ekstrak semua file .zip jika ada di root atau subfolder
+          find . -maxdepth 3 -name "*.zip" -exec unzip -o {} \;
+
+          # 2. Cari lokasi package.json hingga kedalaman 4 folder (mengatasi double-folder hasil ekstrak HP)
+          if [ ! -f "package.json" ]; then
+            PKG_PATH=$(find . -maxdepth 4 -name "package.json" -not -path "*/node_modules/*" | head -n 1)
+            if [ -n "$PKG_PATH" ]; then
+              PROJ_DIR=$(dirname "$PKG_PATH")
+              echo "Menemukan proyek LithTrack di folder: $PROJ_DIR"
+              cp -rf "$PROJ_DIR"/* .
+              cp -rf "$PROJ_DIR"/.gitignore . 2>/dev/null || true
+            fi
           fi
-          if [ -d "lithtrack-v6-native-apk-project" ] && [ ! -f "package.json" ]; then
-            cp -r lithtrack-v6-native-apk-project/* .
-            cp -r lithtrack-v6-native-apk-project/.gitignore . 2>/dev/null || true
+
+          # 3. Verifikasi akhir sebelum npm install
+          if [ ! -f "package.json" ]; then
+            echo "ERROR: package.json tidak ditemukan di repositori!"
+            echo "Pastikan Anda sudah mengunggah file ZIP atau seluruh folder (package.json, www/, scripts/, assets/) ke GitHub."
+            find . -maxdepth 3
+            exit 1
           fi
+          echo "=== Proyek siap di root ==="
+          ls -la
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
